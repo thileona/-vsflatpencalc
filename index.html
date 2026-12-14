@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur de pénétration magique</title>
+<meta name="description" content="Visualise l'effet de la pénétration magique (% et fixe) sur les dégâts selon la résistance magique de la cible.">
+<style>
+:root{
+  --bg:#f6f6f4;--surface:#ffffff;--surface-2:#f0f0ee;--text:#1a1a1a;--text-2:#5f5f5f;--muted:#8a8a8a;
+  --border:rgba(0,0,0,.09);--accent:#257de0;--accent-bg:rgba(37,125,224,.1);
+  --c-both:#257de0;--c-pct:#f47230;--c-flat:#00b894;--c-none:#9a9a9a;--grid:#e7e7e7;--axis:#c2c2c2;
+  --radius:10px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121212;--surface:#1b1b1b;--surface-2:#242424;--text:#efefef;--text-2:#a3a3a3;--muted:#7d7d7d;
+  --border:rgba(255,255,255,.09);--accent:#4a9af0;--accent-bg:rgba(74,154,240,.14);
+  --c-both:#4a9af0;--c-pct:#e76624;--c-flat:#00a888;--c-none:#7a7a7a;--grid:#2c2c2c;--axis:#474747}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 48px}
+header h1{font-size:24px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+header p{margin:0;color:var(--text-2)}
+.formula{display:inline-block;margin-top:12px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text-2)}
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;margin-top:24px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 18px 8px}
+.panel h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 12px}
+.panel h2:not(:first-child){margin-top:22px}
+.ctrl{margin-bottom:16px}
+.ctrl-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ctrl-top label{font-size:14px;color:var(--text-2)}
+.ctrl-top label small{color:var(--muted);font-size:12px}
+.num{width:72px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font:500 14px/1.3 inherit;text-align:right;font-variant-numeric:tabular-nums}
+.num:focus{outline:2px solid var(--accent);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:22px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;font-family:inherit}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.raw{display:flex;justify-content:space-between;padding:10px 12px;margin:4px 0 14px;border-radius:var(--radius);background:var(--surface-2);font-size:14px;color:var(--text-2)}
+.raw b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin:8px 0 12px}
+.btn{flex:1;border:1px solid var(--border);background:transparent;color:var(--text-2);border-radius:8px;padding:7px 10px;font:13px inherit;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:600px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.card .l{font-size:12.5px;color:var(--text-2);margin:0 0 2px}
+.card .v{font-size:24px;font-weight:600;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.card .s{font-size:12px;color:var(--muted);margin:2px 0 0;font-variant-numeric:tabular-nums}
+.card.hl .v{color:var(--accent)}
+.steps{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:14px;color:var(--text-2)}
+.step{display:flex;flex-direction:column;align-items:center;min-width:64px}
+.step b{font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}
+.step span{font-size:11.5px;color:var(--muted)}
+.arrow{color:var(--muted);display:flex;flex-direction:column;align-items:center;font-size:11.5px}
+.arrow i{font-style:normal;font-size:16px;line-height:1}
+.chart-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--text-2);margin-bottom:8px}
+.legend label{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.legend input{accent-color:var(--accent);margin:0}
+.sw{width:20px;height:0;border-top:2px solid}
+.canvas-wrap{position:relative;height:360px}
+.note{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.6}
+.note b{color:var(--text-2);font-weight:600}
+footer{margin-top:28px;font-size:12px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Simulateur de pénétration magique</h1>
+    <p>Comment la pénétration en % et la pénétration fixe changent tes dégâts selon la résistance magique de la cible.</p>
+    <div class="formula">RM effective = max(0, RM × (1 − %pén) − pén fixe) · dégâts = bruts × 100 / (100 + RM eff.)</div>
+  </header>
+
+  <div class="grid">
+    <aside class="panel">
+      <h2>Ton sort</h2>
+      <div class="ctrl" data-k="ap" data-min="0" data-max="1500" data-step="5" data-label="AP"></div>
+      <div class="ctrl" data-k="base" data-min="0" data-max="1000" data-step="5" data-label="Dégâts de base"></div>
+      <div class="ctrl" data-k="ratio" data-min="0" data-max="3" data-step="0.05" data-label="Ratio AP" data-hint="(0,75 = 75 % AP)"></div>
+      <div class="raw"><span>Dégâts bruts</span><b id="raw">0</b></div>
+
+      <h2>Ta pénétration</h2>
+      <div class="ctrl" data-k="pct" data-min="0" data-max="80" data-step="1" data-label="Pénétration en %" data-suffix=" %"></div>
+      <div class="ctrl" data-k="flat" data-min="0" data-max="60" data-step="1" data-label="Pénétration fixe"></div>
+
+      <h2>La cible</h2>
+      <div class="ctrl" data-k="mr" data-min="0" data-max="400" data-step="1" data-label="Résistance magique">
+      </div>
+      <div class="chips" id="mr-chips" style="margin:-8px 0 14px">
+        <button class="chip" data-mr="30">Fragile · 30</button>
+        <button class="chip" data-mr="55">Moyenne · 55</button>
+        <button class="chip" data-mr="100">Bruiser · 100</button>
+        <button class="chip" data-mr="180">Tank · 180</button>
+      </div>
+
+      <div class="btns">
+        <button class="btn" id="reset">Réinitialiser</button>
+        <button class="btn" id="share">Copier le lien</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="cards">
+        <div class="card hl"><p class="l">Dégâts infligés</p><p class="v" id="k-dmg">0</p><p class="s" id="k-dmg0">sans pén. : 0</p></div>
+        <div class="card"><p class="l">Gain grâce à la pén.</p><p class="v" id="k-gain">0 %</p><p class="s" id="k-gainabs">+0 dégâts</p></div>
+        <div class="card"><p class="l">Réduction subie</p><p class="v" id="k-red">0 %</p><p class="s" id="k-red0">sans pén. : 0 %</p></div>
+        <div class="card"><p class="l">Seuil où le % domine</p><p class="v" id="k-thr">—</p><p class="s" id="k-thr2">RM de la cible</p></div>
+      </div>
+
+      <div class="steps" aria-label="Décomposition du calcul de la RM effective">
+        <div class="step"><b id="s0">0</b><span>RM de base</span></div>
+        <div class="arrow"><i>→</i><span id="s-pct">−0 %</span></div>
+        <div class="step"><b id="s1">0</b><span>après %</span></div>
+        <div class="arrow"><i>→</i><span id="s-flat">−0</span></div>
+        <div class="step"><b id="s2">0</b><span>RM effective</span></div>
+        <div style="margin-left:auto;font-size:13px" id="s-who"></div>
+      </div>
+
+      <div class="chart-box">
+        <div class="legend">
+          <label><input type="checkbox" data-ds="0" checked><span class="sw" style="border-color:var(--c-both)"></span>% + fixe</label>
+          <label><input type="checkbox" data-ds="1" checked><span class="sw" style="border-color:var(--c-pct);border-top-style:dotted"></span>% seul</label>
+          <label><input type="checkbox" data-ds="2" checked><span class="sw" style="border-color:var(--c-flat);border-top-style:dashed"></span>Fixe seul</label>
+          <label><input type="checkbox" data-ds="3" checked><span class="sw" style="border-color:var(--c-none)"></span>Sans pénétration</label>
+          <span style="margin-left:auto;display:flex;align-items:center;gap:6px">
+            Afficher
+            <select id="mode" class="num" style="width:auto;text-align:left">
+              <option value="dmg">Dégâts infligés</option>
+              <option value="gain">Gain en %</option>
+            </select>
+          </span>
+        </div>
+        <div class="canvas-wrap"><canvas id="chart" role="img" aria-label="Dégâts infligés en fonction de la résistance magique de la cible"></canvas></div>
+      </div>
+
+      <p class="note">
+        <b>Lecture :</b> la pénétration fixe retire toujours le même nombre de points, donc elle pèse lourd sur les cibles à faible RM.
+        La pénétration en % est proportionnelle à la RM, donc elle prend le dessus contre les tanks.
+        Le fixe s'applique après le %, il n'est donc jamais réduit par lui.
+        La ligne verticale pleine marque ta cible, la ligne pointillée le seuil où le % retire plus que le fixe.
+        L'AP change l'échelle des dégâts mais pas le gain relatif de la pénétration.
+      </p>
+    </main>
+  </div>
+  <footer>Modèle simplifié : pas de réduction de RM, de bouclier ni de multiplicateurs de dégâts.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+const DEFAULTS={ap:300,base:250,ratio:0.75,pct:40,flat:18,mr:100};
+const S=Object.assign({},DEFAULTS);
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+const fmt1=n=>(Math.round(n*10)/10).toLocaleString('fr-FR');
+
+function readHash(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  for(const k in DEFAULTS){if(h.has(k)){const v=parseFloat(h.get(k));if(!isNaN(v))S[k]=v;}}
+}
+function writeHash(){
+  const h=new URLSearchParams();for(const k in S)h.set(k,S[k]);
+  history.replaceState(null,'','#'+h.toString());
+}
+
+const ctrls={};
+document.querySelectorAll('.ctrl').forEach(el=>{
+  const k=el.dataset.k,min=+el.dataset.min,max=+el.dataset.max,step=+el.dataset.step;
+  const hint=el.dataset.hint?` <small>${el.dataset.hint}</small>`:'';
+  el.innerHTML=`<div class="ctrl-top"><label for="r-${k}">${el.dataset.label}${hint}</label>
+    <input class="num" type="number" id="n-${k}" min="${min}" step="${step}" aria-label="${el.dataset.label}"></div>
+    <input type="range" id="r-${k}" min="${min}" max="${max}" step="${step}">`;
+  const r=$('r-'+k),n=$('n-'+k);
+  r.addEventListener('input',()=>{S[k]=+r.value;update();});
+  n.addEventListener('input',()=>{const v=parseFloat(String(n.value).replace(',','.'));if(!isNaN(v)&&v>=0){S[k]=k==='pct'?Math.min(v,100):v;update(true);}});
+  n.addEventListener('blur',()=>sync());
+  ctrls[k]={r,n};
+});
+function sync(){for(const k in ctrls){ctrls[k].r.value=S[k];if(document.activeElement!==ctrls[k].n)ctrls[k].n.value=k==='ratio'?S[k].toFixed(2):S[k];}}
+
+document.querySelectorAll('#mr-chips .chip').forEach(b=>b.addEventListener('click',()=>{S.mr=+b.dataset.mr;update();}));
+$('reset').addEventListener('click',()=>{Object.assign(S,DEFAULTS);update();});
+$('share').addEventListener('click',async()=>{
+  writeHash();
+  try{await navigator.clipboard.writeText(location.href);$('share').textContent='Lien copié';}
+  catch(e){$('share').textContent='Lien dans la barre';}
+  setTimeout(()=>$('share').textContent='Copier le lien',1600);
+});
+
+const effMR=(mr,p,f)=>Math.max(0,mr*(1-p)-f);
+const mult=r=>100/(100+r);
+
+const css=getComputedStyle(document.documentElement);
+const v=n=>css.getPropertyValue(n).trim();
+const COL={both:v('--c-both'),pct:v('--c-pct'),flat:v('--c-flat'),none:v('--c-none'),grid:v('--grid'),axis:v('--axis'),text2:v('--text-2'),accent:v('--accent'),muted:v('--muted'),surface:v('--surface')};
+
+const markers={id:'markers',afterDatasetsDraw(c){
+  const {ctx,chartArea:a,scales:{x}}=c;
+  const line=(val,dash,color,label)=>{
+    if(val==null||val<x.min||val>x.max)return;
+    const px=x.getPixelForValue(val);
+    ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash(dash);
+    ctx.beginPath();ctx.moveTo(px,a.top);ctx.lineTo(px,a.bottom);ctx.stroke();
+    ctx.setLineDash([]);ctx.fillStyle=color;ctx.font='12px system-ui,sans-serif';
+    const w=ctx.measureText(label).width;const tx=Math.min(px+6,a.right-w-2);
+    ctx.fillText(label,tx,a.top+14);ctx.restore();
+  };
+  const p=S.pct/100;
+  if(p>0&&S.flat>0)line(S.flat/p,[6,4],COL.muted,'seuil '+fmt(S.flat/p));
+  line(S.mr,[],COL.text2,'cible '+fmt(S.mr));
+  const ds=c.data.datasets[0];
+  if(!c.getDatasetMeta(0).hidden){
+    const y=c.scales.y.getPixelForValue(pointValue());
+    const px=x.getPixelForValue(S.mr);
+    if(S.mr<=x.max){ctx.save();ctx.fillStyle=COL.both;ctx.strokeStyle=COL.surface;ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(px,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
+  }
+}};
+
+function pointValue(){
+  const raw=S.base+S.ratio*S.ap,p=S.pct/100;
+  const d=raw*mult(effMR(S.mr,p,S.flat)),d0=raw*mult(S.mr);
+  return $('mode').value==='gain'?(d0>0?(d/d0-1)*100:0):d;
+}
+
+const mk=(c,dash)=>({data:[],borderColor:c,backgroundColor:c,borderWidth:2,borderDash:dash,pointRadius:0,pointHoverRadius:4,tension:0,borderCapStyle:'round',borderJoinStyle:'round'});
+const chart=new Chart($('chart'),{type:'line',
+  data:{datasets:[mk(COL.both,[]),mk(COL.pct,[2,4]),mk(COL.flat,[12,6]),mk(COL.none,[])]},
+  options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,
+    interaction:{mode:'nearest',axis:'x',intersect:false},
+    plugins:{legend:{display:false},tooltip:{callbacks:{
+      title:i=>'RM '+fmt(i[0].parsed.x),
+      label:i=>' '+['% + fixe','% seul','Fixe seul','Sans pén.'][i.datasetIndex]+' : '+($('mode').value==='gain'?'+'+fmt1(i.parsed.y)+' %':fmt(i.parsed.y))}}},
+    scales:{
+      x:{type:'linear',min:0,title:{display:true,text:'RM de la cible',color:COL.text2},ticks:{color:COL.text2},grid:{display:false},border:{color:COL.axis}},
+      y:{beginAtZero:true,title:{display:true,text:'Dégâts infligés',color:COL.text2},ticks:{color:COL.text2},grid:{color:COL.grid},border:{display:false}}}},
+  plugins:[markers]});
+
+document.querySelectorAll('.legend input[data-ds]').forEach(cb=>cb.addEventListener('change',()=>{chart.setDatasetVisibility(+cb.dataset.ds,cb.checked);chart.update();}));
+$('mode').addEventListener('change',()=>update());
+
+function update(fromNum){
+  if(!fromNum)sync();else{for(const k in ctrls)ctrls[k].r.value=S[k];}
+  const raw=S.base+S.ratio*S.ap,p=S.pct/100,f=S.flat,mr=S.mr;
+  const gain=$('mode').value==='gain';
+  const xmax=Math.max(300,Math.ceil(mr*1.25/50)*50);
+  const xs=[];for(let x=0;x<=xmax;x+=xmax/150)xs.push(x);
+  const fn=[m=>effMR(m,p,f),m=>effMR(m,p,0),m=>effMR(m,0,f),m=>m];
+  chart.data.datasets.forEach((ds,i)=>{
+    ds.data=xs.map(x=>{const d=raw*mult(fn[i](x)),d0=raw*mult(x);return{x,y:gain?(d0>0?(d/d0-1)*100:0):d};});
+  });
+  chart.options.scales.x.max=xmax;
+  chart.options.scales.y.title.text=gain?'Gain de dégâts vs sans pén. (%)':'Dégâts infligés';
+  chart.update();
+
+  const after=mr*(1-p),e=effMR(mr,p,f);
+  const d=raw*mult(e),d0=raw*mult(mr);
+  $('raw').textContent=fmt(raw);
+  $('k-dmg').textContent=fmt(d);
+  $('k-dmg0').textContent='sans pén. : '+fmt(d0);
+  $('k-gain').textContent='+'+fmt1(d0>0?(d/d0-1)*100:0)+' %';
+  $('k-gainabs').textContent='+'+fmt(d-d0)+' dégâts';
+  $('k-red').textContent=fmt1((1-mult(e))*100)+' %';
+  $('k-red0').textContent='sans pén. : '+fmt1((1-mult(mr))*100)+' %';
+  $('k-thr').textContent=p>0?fmt(f/p):'—';
+  $('k-thr2').textContent=p>0?'RM de la cible ('+(mr>f/p?'ta cible est au-dessus':'ta cible est en dessous')+')':'pas de pén. en %';
+  $('s0').textContent=fmt1(mr);
+  $('s-pct').textContent='−'+fmt1(mr*p)+' ('+S.pct+' %)';
+  $('s1').textContent=fmt1(after);
+  $('s-flat').textContent='−'+fmt1(Math.min(f,after));
+  $('s2').textContent=fmt1(e);
+  const byPct=mr*p,byFlat=Math.min(f,after);
+  $('s-who').textContent=byPct===0&&byFlat===0?'':(byPct>=byFlat?'Ici, le % retire le plus':'Ici, le fixe retire le plus');
+  document.querySelectorAll('#mr-chips .chip').forEach(b=>b.classList.toggle('on',+b.dataset.mr===mr));
+  writeHash();
+}
+
+readHash();
+update();
+})();
+</script>
+</body>
+</html>
